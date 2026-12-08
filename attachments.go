@@ -42,8 +42,16 @@ func (f *Fpdf) writeCompressedFileObject(content []byte) {
 	compressed := sliceCompress(content)
 	lenCompressed := len(compressed)
 	f.newobj()
-	f.outf("<< /Type /EmbeddedFile /Length %d /Filter /FlateDecode /Params << /CheckSum <%s> /Size %d >> >>\n",
-		lenCompressed, sum, lenUncompressed)
+	// /CheckSum is optional. A checksum that starts with FE FF looks like a
+	// UTF-16BE byte order mark, and pdfcpu then tries to decode it as text and
+	// rejects the whole file, so such a checksum is left out.
+	if strings.HasPrefix(sum, "feff") {
+		f.outf("<< /Type /EmbeddedFile /Length %d /Filter /FlateDecode /Params << /Size %d >> >>\n",
+			lenCompressed, lenUncompressed)
+	} else {
+		f.outf("<< /Type /EmbeddedFile /Length %d /Filter /FlateDecode /Params << /CheckSum <%s> /Size %d >> >>\n",
+			lenCompressed, sum, lenUncompressed)
+	}
 	f.putstream(compressed)
 	f.out("endobj")
 }
